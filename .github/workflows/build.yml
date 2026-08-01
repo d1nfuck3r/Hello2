@@ -64,19 +64,19 @@ jobs:
           ln -s ${{ env.ANDROID_HOME }}/build-tools/35.0.0 /usr/local/lib/android/sdk/build-tools/35.0.0
 
       # 3. สั่ง Sign APK
-      - name: Sign App Bundle
-        uses: r0adkll/sign-android-release@v1
-        with:
-          releaseDirectory: app/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: kuy1111
-          keyPassword: kuy1111
-          buildToolsVersion: "35.0.0"
+      #- name: Sign App Bundle
+      #  uses: r0adkll/sign-android-release@v1
+       # with:
+      #    releaseDirectory: app/build/outputs/apk/release
+       #   signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
+        #  alias: ${{ secrets.KEY_ALIAS }}
+      #    keyStorePassword: kuy1111
+#          keyPassword: kuy1111
+#          buildToolsVersion: "35.0.0"
         # เพิ่ม env บล็อกนี้เข้าไปท้ายสุดของสเต็ปนี้ เพื่อบังคับให้มันมองเห็น SDK ชัดๆ
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+#        env:
+#          ANDROID_HOME: /usr/local/lib/android/sdk
+     #     ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
                 
       # 4. เก็บไฟล์ที่ Sign เสร็จแล้วไว้บน GitHub Artifacts
       - name: Upload Signed APK
