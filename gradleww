@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+
+APP_HOME="$PWD"
+
+
+java -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" "$@"
