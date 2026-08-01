@@ -1,0 +1,86 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:        
+          distribution: temurin
+          java-version: 17
+          # [แก้จุดที่ 1] เปิดแคชของ Java/Gradle เผื่อไว้
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        # [แก้จุดที่ 2] ตัวนี้ทีเด็ด! มันจะแคชพวก Gradle Wrapper (9.5.1) และ Dependencies ทุกอย่างให้เองโดยอัตโนมัติ ไม่ต้องใส่ Path เองเลย
+      
+      # 1. สร้างไฟล์ .jks กลับมาจาก Base64 ที่เราเก็บไว้ใน Secret
+      - name: Decode Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/my-release-key.jks
+
+      - name: Fix gradle wrapper
+        run: |
+          gradle wrapper --gradle-version 9.5.1
+          chmod +x gradlew
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      # [แก้จุดที่ 3] ใช้ actions/cache เพื่อจำ Android SDK Platform 36 และ Build-tools 35
+      - name: Cache Android SDK Components
+        uses: actions/cache@v4
+        id: cache-android-sdk
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/35.0.0
+          key: ${{ runner.os }}-android-sdk-36-35.0.0
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-
+
+      - name: Install SDK components
+        # ใส่เงื่อนไขว่า "ถ้ารอบก่อนแคชไว้แล้ว (Cache Hit) ไม่ต้องรันคำสั่งดาวน์โหลดนี้ซ้ำ"
+        if: steps.cache-android-sdk.outputs.cache-hit != 'true'
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+
+      - name: Build Release APK
+        run: ./gradlew assembleRelease --no-daemon
+      
+            # แทรกขั้นตอนนี้เข้าไปก่อนสั่ง Sign เพื่อบังคับลิงก์ไฟล์เวอร์ชัน 35 ไปหน้าบ้านมัน
+      - name: Force Build Tools Path
+        run: |
+          mkdir -p /usr/local/lib/android/sdk/build-tools
+          ln -s ${{ env.ANDROID_HOME }}/build-tools/35.0.0 /usr/local/lib/android/sdk/build-tools/29.0.3
+          ln -s ${{ env.ANDROID_HOME }}/build-tools/35.0.0 /usr/local/lib/android/sdk/build-tools/35.0.0
+
+      # 3. สั่ง Sign APK
+      - name: Sign App Bundle
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
+          alias: ${{ secrets.KEY_ALIAS }}
+          keyStorePassword: kuy1111
+          keyPassword: kuy1111
+          buildToolsVersion: "35.0.0"
+        # เพิ่ม env บล็อกนี้เข้าไปท้ายสุดของสเต็ปนี้ เพื่อบังคับให้มันมองเห็น SDK ชัดๆ
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+                
+      # 4. เก็บไฟล์ที่ Sign เสร็จแล้วไว้บน GitHub Artifacts
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloNotify-Sign
+          path: app/build/outputs/apk/release/*-signed.apk
